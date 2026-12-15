@@ -119,3 +119,18 @@ def anand(request: Request):
 def api_summary(request: Request):
     env, store, broker, http, llm = request.app.state.ctx
     return JSONResponse(dash.summary_json(dash.gather(store, broker)))
+
+
+import pathlib  # noqa: E402
+from fastapi import HTTPException  # noqa: E402
+from fastapi.responses import FileResponse  # noqa: E402
+
+_STATIC = pathlib.Path(__file__).parent / "static"
+_ALLOWED = {"inter.woff2": "font/woff2", "ring.js": "application/javascript", "LICENSES.txt": "text/plain"}
+
+
+@app.get("/static/{name}", include_in_schema=False)
+def static_file(name: str):
+    if name not in _ALLOWED:
+        raise HTTPException(404)
+    return FileResponse(_STATIC / name, media_type=_ALLOWED[name], headers={"Cache-Control": "public, max-age=86400"})
