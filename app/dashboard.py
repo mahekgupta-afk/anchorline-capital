@@ -66,21 +66,50 @@ def gather(store, broker) -> Dict[str, Any]:
 
 
 CSS = """
-:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mute:#5b6472;--line:#e3e6eb;--up:#0b7a3b;--down:#b3261e;--acc:#1f4fd8}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
-header{background:#0f1c3a;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
-header b{font-size:17px;letter-spacing:.2px}nav a{color:#cfd8f3;margin-right:14px;text-decoration:none;padding:4px 2px;border-bottom:2px solid transparent}
-nav a.on{color:#fff;border-bottom-color:#7aa2ff}main{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
-h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:26px 0 8px}p.sub{color:var(--mute);margin:0 0 14px}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.tile small{color:var(--mute);display:block}
-.tile b{font-size:21px}.up{color:var(--up)}.down{color:var(--down)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
-th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
-.note{color:var(--mute);font-size:13px}.pill{display:inline-block;padding:1px 8px;border-radius:99px;background:#eef1f6;font-size:12px}
-a{color:var(--acc)}footer{max-width:1100px;margin:0 auto;padding:0 16px 30px;color:var(--mute);font-size:13px}
-@media(max-width:600px){th,td{padding:6px 4px;font-size:13px}.tile b{font-size:18px}}
+:root{--bg:#F4F4F0;--card:#fff;--ink:#000;--mute:#3d3d3d;--pink:#FF90E8;--yellow:#F1F333;--red:#DC341E;--teal:#23A094;--up:#0a6b33;--down:#B3241A;--acc:#000}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Space Grotesk","ABC Favorit",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{background:#fff;border-bottom:1px solid #000;display:flex;flex-wrap:wrap;align-items:stretch;justify-content:space-between}
+header b{font-weight:400;font-size:24px;padding:14px 22px;display:flex;align-items:center}
+nav{display:flex;align-items:stretch;flex-wrap:wrap;gap:6px}
+nav a{color:#000;text-decoration:none;padding:0 16px;display:flex;align-items:center;margin:10px 0;border:1px solid transparent;border-radius:99px}
+nav a.on{background:#000;color:#fff}
+nav a:last-child{margin:0;border-radius:0;background:#000;color:#fff;padding:0 26px;border:0}
+nav a:last-child.on{background:var(--pink);color:#000;border-left:1px solid #000}
+nav a:not(.on):not(:last-child):hover{border-color:#000}
+a:focus-visible,button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.hero{position:relative;overflow:hidden;background:var(--pink);border-bottom:1px solid #000;text-align:center;padding:56px 20px 60px}
+.hero h1{font-weight:400;font-size:clamp(38px,8vw,96px);line-height:1;margin:0 auto 14px;position:relative;z-index:1}
+.hero p.sub{font-size:clamp(17px,2.2vw,22px);color:#000;max-width:46em;margin:0 auto;position:relative;z-index:1}
+.coin{position:absolute;width:var(--s,120px);height:var(--s,120px);z-index:0;pointer-events:none;transform:translate(var(--px,0),var(--py,0)) rotate(var(--r,0deg));transition:transform .4s ease-out}
+.coin svg{display:block;animation:bob 4s ease-in-out infinite;animation-delay:var(--d,0s)}
+@keyframes bob{50%{transform:translateY(-8px)}}
+main{max-width:1100px;margin:0 auto;padding:30px 16px 40px}
+h2{font-weight:400;font-size:clamp(28px,4.4vw,48px);line-height:1.05;margin:44px 0 14px}
+p.sub{color:var(--mute);margin:0 0 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px;margin:6px 0 4px}
+.tile{background:#fff;border:1px solid #000;border-radius:8px;padding:14px 16px}
+.tile:nth-child(4n+1){background:var(--pink)}.tile:nth-child(4n+2){background:var(--yellow)}.tile:nth-child(4n+3){background:#fff}.tile:nth-child(4n){background:var(--teal);color:#000}
+.tile small{display:block;font-size:15px;color:#000}.tile b{font-weight:400;font-size:clamp(22px,3vw,30px);line-height:1.15}
+.up{color:var(--up)}.down{color:var(--down)}
+.tile:nth-child(4n+1) .up,.tile:nth-child(4n+2) .up,.tile:nth-child(4n) .up,.tile:nth-child(4n+1) .down,.tile:nth-child(4n+2) .down,.tile:nth-child(4n) .down{color:#000}
+.card{background:#fff;border:1px solid #000;border-radius:8px;padding:16px;overflow-x:auto}
+.tile,.card{transition:transform .15s,box-shadow .15s}
+.tile:hover,.card:hover{transform:translate(-4px,-4px);box-shadow:4px 4px 0 #000}
+.tile:active,.card:active{transform:none;box-shadow:none}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #000;vertical-align:top}
+tr:last-child td{border-bottom:0}
+th{font-weight:400;font-size:13px;text-transform:uppercase;letter-spacing:.6px;background:var(--yellow);border-top:1px solid #000}
+.note{color:#333;font-size:14px}
+.pill{display:inline-block;padding:1px 10px;border:1px solid #000;border-radius:99px;background:#fff;font-size:13px}
+a{color:#000;text-decoration-thickness:2px;text-underline-offset:3px}
+a:hover{background:var(--yellow)}
+svg[role=img]{background:#fff}
+footer{background:var(--yellow);border-top:1px solid #000;padding:22px 16px 30px;color:#000;font-size:15px;text-align:center}
+@media(max-width:640px){header b{padding:12px 16px;font-size:21px;width:100%;border-bottom:1px solid #000}nav{width:100%;flex-wrap:nowrap;gap:0}nav a{flex:1;justify-content:center;text-align:center;font-size:14px;padding:0 6px;margin:6px 4px;line-height:1.2;min-height:44px}nav a:last-child{margin:0;border-radius:0;padding:0 6px}.hero{padding:70px 16px 64px}.coin{--s:56px!important;opacity:1}.coin:nth-child(1){left:-10px!important;top:8px!important}.coin:nth-child(2){left:auto!important;right:14px!important;top:6px!important}.coin:nth-child(3){right:-10px!important;top:auto!important;bottom:6px!important}.coin:nth-child(4){right:auto!important;left:14px!important;top:auto!important;bottom:4px!important}th,td{padding:7px 6px;font-size:14px}}
+@media(prefers-reduced-motion:reduce){.coin svg{animation:none}.tile,.card{transition:none}.tile:hover,.card:hover{transform:none;box-shadow:none}.coin{transition:none}}
 """
 
 
@@ -106,14 +135,41 @@ def chart(snaps: List[Dict[str, Any]], scale: float = 1.0, label: str = "Portfol
             f'<div class="note">Dashed line = starting value {money(base)}. {when(pts[0][0])} to {when(pts[-1][0])}.</div>')
 
 
+COIN = ('<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false">'
+        '<ellipse cx="50" cy="56" rx="44" ry="44" fill="#000"/><circle cx="50" cy="50" r="44" fill="#FF90E8" stroke="#000" stroke-width="1.5"/>'
+        '<circle cx="50" cy="50" r="33" fill="none" stroke="#000" stroke-width="1.5"/>'
+        '<text x="50" y="64" text-anchor="middle" font-size="42" font-family="Space Grotesk,system-ui,sans-serif" fill="#000">$</text></svg>')
+COINS = [("-30px", "18%", None, "130px", "-14deg", "0s", "6"), ("6%", "-26px", None, "90px", "18deg", ".6s", "10"),
+         (None, "12%", "-34px", "140px", "12deg", "1.2s", "-7"), (None, "-30px", "7%", "100px", "-20deg", "1.8s", "9")]
+
+
+def coins_html() -> str:
+    out = []
+    for left, top, right, size, rot, delay, depth in COINS:
+        pos = (f"left:{left};" if left else "") + (f"right:{right};" if right else "") + f"top:{top};"
+        out.append(f'<div class="coin" data-depth="{depth}" style="{pos}--s:{size};--r:{rot};--d:{delay}">{COIN}</div>')
+    return "".join(out)
+
+
+JS = ("(function(){var c=document.querySelectorAll('.coin');if(!c.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;"
+      "addEventListener('pointermove',function(e){var x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;"
+      "c.forEach(function(n){var d=+n.dataset.depth||0;n.style.setProperty('--px',(x*d*2)+'px');n.style.setProperty('--py',(y*d*2)+'px')})})})();")
+
+
 def page(title: str, active: str, body: str, v: Dict[str, Any]) -> str:
     nav = "".join(f'<a href="/{k}" class="{"on" if k == active else ""}">{n}</a>'
                   for k, n in (("karthik", "Investment head"), ("family", "Family view"), ("anand", "Owner summary")))
+    cut = body.find("</p>")
+    hero, rest = (body[:cut + 4], body[cut + 4:]) if body.startswith("<h1>") and cut > 0 else ("", body)
+    hero_html = f'<section class="hero">{coins_html()}{hero}</section>' if hero else ""
+    main_html = f"<main>{rest}</main>" if hero else f"<main>{body}</main>"
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<meta http-equiv="refresh" content="60"><title>{e(title)} | Anchorline Capital</title><style>{CSS}</style></head><body>'
-            f'<header><b>Anchorline Capital</b><nav>{nav}</nav></header><main>{body}</main>'
+            f'<meta http-equiv="refresh" content="60"><title>{e(title)} | Anchorline Capital</title>'
+            f'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+            f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400&display=swap"><style>{CSS}</style></head><body>'
+            f'<header><b>Anchorline Capital</b><nav aria-label="Pages">{nav}</nav></header>{hero_html}{main_html}'
             f'<footer>Paper trading only: pretend money, real prices. A learning exercise, not investment advice. '
-            f'Updated {when(v["updated"])}; refreshes every minute.</footer></body></html>')
+            f'Updated {when(v["updated"])}; refreshes every minute.</footer><script>{JS}</script></body></html>')
 
 
 def tiles(items) -> str:
