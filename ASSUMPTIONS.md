@@ -1,0 +1,23 @@
+# Assumptions (Phase 1)
+
+- Python 3.9 locally; code avoids 3.10+ syntax. Host should run 3.11+.
+- Market orders, whole shares, `day` time-in-force. No fractional, no shorts, no margin.
+- No new buys on the final day (18 Dec). Last buy date is 17 Dec (`last_buy_date`), so every position has a sell before the 18 Dec close.
+- A 2% cash reserve is kept on top of "cash minus pending buys".
+- Buy size: 4.5% target, hard buy cap 9%, trim above 10% back to 9%.
+- News older than 48 hours does not count as a "recent" event.
+- Emailed rule changes (Phase 3) are clamped to `SAFETY_BOUNDS`: they can tighten risk, never loosen the pilot's original limits.
+- Exits sell what Alpaca actually holds, not our stored qty. Positions at Alpaca we have no record of are reported as unhealthy (buys stop), not sold, except nothing is auto-sold on suspicion.
+- This folder sits inside an unrelated, uncommitted Next.js project (`all-in-capital-triage`). Anchorline is self-contained here and should get its own git repo before the hand-in.
+- AI provider: the spec says Claude `claude-sonnet-5-5`; the project owner chose to supply a Gemini API key instead. Phase 2 will put the model behind one small provider interface (structured JSON in, validated JSON out, tokens and cost logged) so either can be used. This departs from the spec and should be stated in the hand-in.
+- Database: Neon Postgres (direct `DATABASE_URL`) instead of Supabase, because the owner's Supabase was overloaded.
+
+## Phase 2
+- Cycle runs every 5 minutes (`CYCLE_MINUTES`). Order of work: exits and reconciliation, health check, news intake and AI, then queued buys. Exits never depend on AI, news or email.
+- Buys are sent only while Alpaca says the market is open. Overnight news is judged by the AI and queued; the gate re-checks it at the open (stale news expires after 48h).
+- Sources: Alpaca news (items with 1 to 3 tickers), SEC EDGAR 8-K current filings (needs `SEC_CONTACT_EMAIL`), Fed press releases as macro context only (never traded).
+- The AI sees up to 25 new items per call, may only pick a ticker already attached to the item, and its output is validated. News text is fenced as untrusted data in the prompt.
+- Max 5 new buys per day (`max_buys_per_day`), so the system never trades just to reach 20.
+- Client order IDs are a hash of event+ticker, so a repeated submit is rejected by Alpaca as a duplicate.
+- A rejected or expired unfilled buy still uses up its news event (no retry), to stay on the safe side.
+- Gemini cost is logged per call from `GEMINI_PRICE_*` env values (0 until the real prices are set). Thinking tokens are counted as output.
