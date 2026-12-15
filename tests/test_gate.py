@@ -172,3 +172,14 @@ def test_trim_when_over_10pct(ctx):
 def test_no_trim_at_or_under_10pct(ctx):
     ctx.positions = {"ACME": Position("ACME", 100, 10_000)}
     assert trim_orders(ctx) == []
+
+
+def test_non_us_exchange_blocks(proposal, ctx):
+    ctx.exchange = "OTC"
+    assert "main_us_exchange" in failed(evaluate_buy(proposal, ctx))
+
+
+def test_name_mismatch_blocks(proposal, ctx):
+    ctx.asset_name = "Vanguard Extended Duration ETF"
+    p = replace(proposal, ticker="EDV", headline="Endeavour Mining announces resource")
+    assert "asset_matches_news" in failed(evaluate_buy(p, ctx))

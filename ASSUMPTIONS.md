@@ -21,3 +21,12 @@
 - Client order IDs are a hash of event+ticker, so a repeated submit is rejected by Alpaca as a duplicate.
 - A rejected or expired unfilled buy still uses up its news event (no retry), to stay on the safe side.
 - Gemini cost is logged per call from `GEMINI_PRICE_*` env values (0 until the real prices are set). Thinking tokens are counted as output.
+
+## Phase 3
+- Mail: Gmail SMTP to send and IMAP to read, with an app password. The reader only searches for messages whose From matches the allowed sender, opens them read-only (PEEK) and never fetches any other message.
+- Trust rule: the exact address `squad_1@pg27.mesaschool.co`, plus SPF=pass and DKIM=pass in the first Authentication-Results header added by Gmail, with the SPF and DKIM domains matching `mesaschool.co`. Plus-addressed senders (for example `squad_1+c01@...`) are NOT the allowed sender and are treated as information only. If the real Karthik emails arrive from such an address they would not be applied; the owner should check this.
+- A change email is turned into settings by the AI, then every value is validated in code. All requested changes are applied together; tightening a limit also lowers dependent limits. Unclear or invalid parts are not guessed: buys are paused and the report says so. A later clear email (for example "resume buying") unpauses.
+- Verified senders may amend the pilot only inside sanity limits (`SAFETY_BOUNDS`): at most 25% per stock and 10 hold days. Real money, margin, shorting and secrets cannot be changed by email at all.
+- The report is sent in the 60 minutes before the US open, once per session. If the service starts later than that on a session day, one report is sent marked LATE; nothing is backdated.
+- Symbol-collision guard: Alpaca news often tags foreign-listed companies with short symbols that are different US securities (for example EDV, IGE). A buy needs a main US exchange listing and the asset name (or the exact ticker) in the story.
+- If the AI is down when a rule email arrives, the email is left unprocessed and retried each cycle.

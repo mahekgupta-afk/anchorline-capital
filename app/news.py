@@ -105,7 +105,8 @@ def fetch_edgar_8k(env: Env, http: httpx.Client, since: datetime) -> List[Dict[s
 
 
 def fetch_fed(http: httpx.Client, since: datetime) -> List[Dict[str, Any]]:
-    r = http.get("https://www.federalreserve.gov/feeds/press_all.xml")
+    r = http.get("https://www.federalreserve.gov/feeds/press_all.xml",
+                 headers={"User-Agent": "Mozilla/5.0 (compatible; AnchorlineBot/1.0)"})
     r.raise_for_status()
     out = []
     for it in ET.fromstring(r.content).iter("item"):

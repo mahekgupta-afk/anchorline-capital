@@ -139,7 +139,7 @@ def test_accepts_paper_url():
 # --- settings safety bounds ---
 def test_settings_cannot_loosen_hard_limits():
     s = RuleSettings()
-    for bad in ({"max_position_pct": 0.5}, {"max_hold_trading_days": 10}, {"buy_cap_pct": 0.2},
+    for bad in ({"max_position_pct": 0.9}, {"max_hold_trading_days": 30}, {"buy_cap_pct": 0.2},{"max_buys_per_day": 99},
                 {"nope": 1}):
         with pytest.raises(ValueError):
             apply_changes(s, bad)

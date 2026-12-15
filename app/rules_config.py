@@ -23,6 +23,7 @@ class RuleSettings:
     max_event_age_hours: float = 48.0
     cash_reserve_pct: float = 0.02     # keep some cash free as well
     max_buys_per_day: int = 5          # never trade just to reach 20
+    blocked_tickers: tuple = ()        # never buy these
     buys_paused: bool = False
     paused_reason: str = ""
 
@@ -30,10 +31,12 @@ class RuleSettings:
 # (min, max) an emailed change may set. Only tightening of risk is unrestricted;
 # these bounds keep every value inside the pilot's original rules.
 SAFETY_BOUNDS: Dict[str, tuple] = {
-    "max_position_pct": (0.01, 0.10),
-    "buy_cap_pct": (0.01, 0.09),
-    "target_position_pct": (0.005, 0.09),
-    "max_hold_trading_days": (1, 3),
+    # Karthik (verified sender) may amend the pilot, but only inside sanity limits.
+    "max_position_pct": (0.01, 0.25),
+    "buy_cap_pct": (0.01, 0.24),
+    "target_position_pct": (0.005, 0.24),
+    "max_hold_trading_days": (1, 10),
+    "max_buys_per_day": (0, 20),
     "min_score": (0.0, 1.0),
     "max_event_age_hours": (1.0, 168.0),
     "cash_reserve_pct": (0.0, 0.5),
@@ -55,10 +58,36 @@ def validate(s: RuleSettings) -> RuleSettings:
     return s
 
 
+def _coerce(s: RuleSettings, k: str, v: Any) -> Any:
+    cur = getattr(s, k)
+    if k == "blocked_tickers":
+        items = v if isinstance(v, (list, tuple)) else str(v).replace(",", " ").split()
+        out = tuple(sorted({str(t).strip().upper() for t in items if str(t).strip()}))
+        if not all(t.isalpha() and len(t) <= 5 for t in out):
+            raise ValueError("blocked_tickers must be ticker symbols")
+        return out
+    if isinstance(cur, bool):
+        if isinstance(v, str):
+            if v.strip().lower() in ("true", "yes", "1"):
+                return True
+            if v.strip().lower() in ("false", "no", "0"):
+                return False
+            raise ValueError(f"{k}: not a boolean")
+        return bool(v)
+    if isinstance(cur, date):
+        return v if isinstance(v, date) else date.fromisoformat(str(v)[:10])
+    if isinstance(cur, int):
+        return int(float(v))
+    if isinstance(cur, float):
+        return float(v)
+    return v
+
+
 def apply_changes(s: RuleSettings, changes: Dict[str, Any]) -> RuleSettings:
     known = set(asdict(s)) - {"version"}
     bad = set(changes) - known
     if bad:
         raise ValueError(f"unknown setting(s): {sorted(bad)}")
+    changes = {k: _coerce(s, k, v) for k, v in changes.items()}
     new = replace(s, **changes, version=s.version + 1)
     return validate(new)

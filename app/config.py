@@ -35,6 +35,10 @@ class Env:
     gemini_price_in_per_m: float = 0.0
     gemini_price_out_per_m: float = 0.0
     ai_daily_call_cap: int = 150
+    gmail_address: str = ""
+    gmail_app_password: str = ""
+    report_to: str = "squad_1@pg27.mesaschool.co"
+    rule_change_from: str = "squad_1@pg27.mesaschool.co"
 
     @staticmethod
     def load(environ=None) -> "Env":
@@ -54,6 +58,10 @@ class Env:
             gemini_price_in_per_m=float(e.get("GEMINI_PRICE_IN_PER_M") or 0),
             gemini_price_out_per_m=float(e.get("GEMINI_PRICE_OUT_PER_M") or 0),
             ai_daily_call_cap=int(e.get("AI_DAILY_CALL_CAP") or 150),
+            gmail_address=e.get("GMAIL_ADDRESS", ""),
+            gmail_app_password=e.get("GMAIL_APP_PASSWORD", "").replace(" ", ""),
+            report_to=(e.get("REPORT_TO") or "squad_1@pg27.mesaschool.co").strip(),
+            rule_change_from=(e.get("RULE_CHANGE_FROM") or "squad_1@pg27.mesaschool.co").strip().lower(),
         )
 
     def require_alpaca(self) -> None:

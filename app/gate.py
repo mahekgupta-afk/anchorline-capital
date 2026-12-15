@@ -25,6 +25,30 @@ class Proposal:
     confidence: float         # 0..1 from the AI
     source_trust: float       # 0.2..1.5
     price: float              # latest price used for sizing
+    summary: str = ""         # news summary text, used to match the asset to the story
+
+
+MAIN_EXCHANGES = {"NASDAQ", "NYSE", "AMEX", "ARCA", "BATS"}
+GENERIC = {"inc", "corp", "corporation", "company", "ltd", "limited", "plc", "holdings", "holding", "group", "the",
+           "and", "class", "common", "stock", "shares", "ordinary", "american", "depositary", "each", "represents",
+           "trust", "fund", "funds", "etf", "technologies", "technology", "systems", "international", "global",
+           "financial", "world", "ishares", "vanguard", "spdr", "invesco", "series", "index", "capital", "partners"}
+
+
+def asset_matches_news(ticker: str, asset_name: str, text: str) -> bool:
+    """Guard against symbol collisions (a foreign firm's ticker that is a different US security).
+
+    True if the story names the company (a distinctive word of Alpaca's asset name appears in the
+    text) or the exact ticker appears as its own uppercase word.
+    """
+    import re
+    if re.search(r"(?<![A-Za-z0-9])" + re.escape(ticker) + r"(?![A-Za-z0-9])", text):
+        return True
+    low = text.lower()
+    for tok in re.findall(r"[a-z]{4,}", (asset_name or "").lower()):
+        if tok not in GENERIC and re.search(r"\b" + tok + r"\b", low):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -49,6 +73,8 @@ class GateContext:
     positions: Dict[str, Position]
     pending_orders: List[PendingOrder]
     tradable: bool            # Alpaca lists the asset as tradable (and active)
+    asset_name: str = ""      # Alpaca's name for the symbol
+    exchange: str = ""        # Alpaca's exchange for the symbol
     shortable_irrelevant: bool = True
     market_open: bool = False
     link_ok: bool = False     # a real HTTP check of proposal.url succeeded
@@ -111,6 +137,9 @@ def evaluate_buy(p: Proposal, ctx: GateContext) -> GateResult:
     if s is None:
         return GateResult(False, checks=checks)
 
+    add("not_blocked", p.ticker.upper() not in {t.upper() for t in s.blocked_tickers},
+        f"{p.ticker} is on the blocked list")
+
     # Paused by a rule change or by us
     add("buys_not_paused", not s.buys_paused, s.paused_reason or "buys paused")
 
@@ -137,6 +166,9 @@ def evaluate_buy(p: Proposal, ctx: GateContext) -> GateResult:
     # 3. Tradable and market open
     add("tradable", ctx.tradable, f"{p.ticker} not tradable on Alpaca")
     add("market_open", ctx.market_open, "market closed")
+    add("main_us_exchange", ctx.exchange.upper() in MAIN_EXCHANGES, f"exchange {ctx.exchange or 'unknown'} is not a main US exchange")
+    add("asset_matches_news", asset_matches_news(p.ticker, ctx.asset_name, f"{p.headline} {p.summary}"),
+        f"'{ctx.asset_name}' is not clearly the company in the story (possible symbol collision)")
 
     # 6. Written reason saved before order
     add("reason_saved", ctx.reason_saved and bool(p.reason.strip()),

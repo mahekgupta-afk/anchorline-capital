@@ -18,7 +18,7 @@ class Gemini:
         if not (env.gemini_api_key and env.gemini_model):
             raise AIUnavailable("GEMINI_API_KEY / GEMINI_MODEL not set")
         self.env, self.store = env, store
-        self.http = http or httpx.Client(timeout=90)
+        self.http = http or httpx.Client(timeout=150)
 
     def cost(self, pin: int, pout: int) -> float:
         return (pin * self.env.gemini_price_in_per_m + pout * self.env.gemini_price_out_per_m) / 1e6

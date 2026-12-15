@@ -22,6 +22,7 @@ def settings_from_json(d: Dict[str, Any]) -> RuleSettings:
     for k in ("final_close_date", "last_buy_date"):
         if isinstance(d.get(k), str):
             d[k] = date.fromisoformat(d[k][:10])
+    d["blocked_tickers"] = tuple(d.get("blocked_tickers") or ())
     return RuleSettings(**d)
 
 
@@ -39,6 +40,8 @@ class MemoryStore:
         self.ai_calls: List[Dict[str, Any]] = []
         self.trust: Dict[str, float] = {}
         self.settings: List[RuleSettings] = []
+        self.mails: Dict[str, Dict[str, Any]] = {}
+        self.reports: List[Dict[str, Any]] = []
         self._ids = itertools.count(1)
 
     # --- positions
@@ -116,6 +119,47 @@ class MemoryStore:
 
     def save_settings(self, s, source_email=None):
         self.settings.append(s)
+
+    # --- Phase 3: reports, email log
+    def all_positions(self):
+        return [dict(p) for p in self.positions.values()]
+
+    def proposals_since(self, ts):
+        return [dict(p) for p in self.proposals.values() if p.get("created_at") is None or ts is None or p["created_at"] >= ts]
+
+    def trades_since(self, ts):
+        return [dict(t) for t in self.trades if ts is None or t.get("created_at") is None or t["created_at"] >= ts]
+
+    def incidents_since(self, ts):
+        return [dict(i) for i in self.incidents]
+
+    def ai_cost(self, since=None):
+        rows = [c for c in self.ai_calls if since is None or c["created_at"] >= since]
+        return {"calls": len(rows), "cost": sum(float(c.get("cost_usd") or 0) for c in rows),
+                "tokens": sum((c.get("prompt_tokens") or 0) + (c.get("output_tokens") or 0) + (c.get("thought_tokens") or 0) for c in rows)}
+
+    def mail_seen(self, message_id):
+        return message_id in self.mails
+
+    def save_mail(self, row):
+        self.mails[row["message_id"]] = dict(row, reported=False)
+
+    def unreported_mails(self):
+        return [dict(m) for m in self.mails.values() if not m["reported"]]
+
+    def mark_mails_reported(self, ids):
+        for i in ids:
+            self.mails[i]["reported"] = True
+
+    def report_sent_for(self, open_date):
+        return any(r["open_date"] == open_date and r["sent_ok"] for r in self.reports)
+
+    def last_report_time(self):
+        ok = [r["created_at"] for r in self.reports if r["sent_ok"]]
+        return max(ok) if ok else None
+
+    def save_report(self, row):
+        self.reports.append(dict(row, created_at=_now()))
 
 
 class PostgresStore:
@@ -223,3 +267,51 @@ class PostgresStore:
     def save_settings(self, s, source_email=None):
         self._q("insert into rule_settings (version, settings, source_email) values (%s,%s::jsonb,%s) "
                 "on conflict (version) do nothing", [s.version, settings_to_json(s), source_email])
+
+    # Phase 3: reports, email log
+    def all_positions(self):
+        return self._q("select * from positions order by id").fetchall()
+
+    def proposals_since(self, ts):
+        return self._q("select * from proposals where (%s::timestamptz is null or created_at >= %s) order by id", [ts, ts]).fetchall()
+
+    def trades_since(self, ts):
+        return self._q("select * from trades where (%s::timestamptz is null or created_at >= %s) order by id", [ts, ts]).fetchall()
+
+    def incidents_since(self, ts):
+        return self._q("select * from incidents where (%s::timestamptz is null or created_at >= %s) order by id", [ts, ts]).fetchall()
+
+    def ai_cost(self, since=None):
+        r = self._q("select count(*) n, coalesce(sum(cost_usd),0) c, coalesce(sum(coalesce(prompt_tokens,0)+coalesce(output_tokens,0)+coalesce(thought_tokens,0)),0) t "
+                    "from ai_calls where (%s::timestamptz is null or created_at >= %s)", [since, since]).fetchone()
+        return {"calls": r["n"], "cost": float(r["c"]), "tokens": int(r["t"])}
+
+    def mail_seen(self, message_id):
+        return self._q("select 1 from emails where message_id=%s", [message_id]).fetchone() is not None
+
+    def save_mail(self, row):
+        import json
+        row = dict(row, applied=json.dumps(row.get("applied"), default=str) if row.get("applied") is not None else None)
+        cols = list(row)
+        self._q(f"insert into emails ({', '.join(cols)}) values ({', '.join(['%s'] * len(cols))}) on conflict (message_id) do nothing",
+                [row[c] for c in cols])
+
+    def unreported_mails(self):
+        return self._q("select * from emails where not reported order by created_at").fetchall()
+
+    def mark_mails_reported(self, ids):
+        if ids:
+            self._q("update emails set reported=true where message_id = any(%s)", [list(ids)])
+
+    def report_sent_for(self, open_date):
+        return self._q("select 1 from report_log where open_date=%s and sent_ok", [open_date]).fetchone() is not None
+
+    def last_report_time(self):
+        r = self._q("select max(created_at) m from report_log where sent_ok").fetchone()
+        return r["m"]
+
+    def save_report(self, row):
+        self._q("insert into report_log (open_date, kind, subject, body, sent_ok, detail) values (%s,%s,%s,%s,%s,%s) "
+                "on conflict (open_date) do update set subject=excluded.subject, body=excluded.body, "
+                "sent_ok=excluded.sent_ok, detail=excluded.detail, created_at=now()",
+                [row["open_date"], row.get("kind", "daily"), row["subject"], row["body"], row["sent_ok"], row.get("detail")])

@@ -72,7 +72,7 @@ def ingest_and_propose(env, store, http, llm, settings: RuleSettings) -> Dict[st
     if not items:
         return dict(stats, proposed=0)
     macro = store.macro_items()
-    batch = sorted(items, key=lambda n: n["published_at"], reverse=True)[:25]
+    batch = sorted(items, key=lambda n: n["published_at"], reverse=True)[:12]
     decisions = propose(llm, store, batch, macro)
     by_id = {i["event_id"]: i for i in batch}
     n_buy = 0
@@ -137,13 +137,15 @@ def execute_queued(env, store, broker, http, settings, today: date, trading_days
                      for p in broker.positions()}
         ctx = GateContext(now=datetime.now(timezone.utc), equity=float(acct["equity"]), cash=float(acct["cash"]),
                           positions=positions, pending_orders=_pending_orders(broker, price_of),
-                          tradable=tradable, market_open=bool(clock["is_open"]), link_ok=link_ok,
+                          tradable=tradable, asset_name=(asset or {}).get("name", ""),
+                          exchange=(asset or {}).get("exchange", ""), market_open=bool(clock["is_open"]), link_ok=link_ok,
                           traded_event_ids=traded, reason_saved=bool(pr["reason"].strip()),
                           exit_date=exit_by, today=today, healthy=healthy, health_detail=health_detail,
                           settings=settings, settings_current=True)
         p = Proposal(ticker=pr["ticker"], event_id=event_key, source=pr["source"], url=item["url"],
                      headline=item["headline"], event_time=item["published_at"], reason=pr["reason"],
-                     confidence=float(pr["confidence"]), source_trust=store.get_trust(pr["source"]), price=px)
+                     confidence=float(pr["confidence"]), source_trust=store.get_trust(pr["source"]), price=px,
+                     summary=item.get("summary") or "")
         res = evaluate_buy(p, ctx)
         if bought_today >= settings.max_buys_per_day and res.allowed:
             res.allowed = False
@@ -204,6 +206,18 @@ def run_cycle(env, store, broker, http, llm: Optional[Any]) -> Dict[str, Any]:
     rep["healthy"] = healthy
     if not healthy:
         store.log_incident("unhealthy", detail[:300])
+    # 1b. Rule-change email from the verified sender (never blocks safety steps)
+    try:
+        if env.gmail_address and llm is not None:
+            from .mailer import send_email
+            from .rulemail import process_inbox
+            rep["mail"] = process_inbox(env, store, llm, send_email)
+            settings = get_settings(store)            # pick up any accepted change at once
+        else:
+            rep["mail"] = "mail or AI not configured"
+    except Exception as e:
+        store.log_incident("mail_failed", f"{type(e).__name__}: {str(e)[:150]}")
+        rep["mail"] = f"failed: {type(e).__name__}"
     # 2. Intake + AI (may fail; never blocks the above)
     try:
         if llm is None:
@@ -219,4 +233,13 @@ def run_cycle(env, store, broker, http, llm: Optional[Any]) -> Dict[str, Any]:
     except Exception as e:
         store.log_incident("execute_failed", f"{type(e).__name__}: {str(e)[:150]}")
         rep["orders"] = f"failed: {type(e).__name__}"
+    # 4. Daily report before the US open (a failure here never affects trading)
+    try:
+        if env.gmail_address:
+            from .report import send_if_due
+            rep["report"] = send_if_due(env, store, broker)
+    except Exception as e:
+        store.log_incident("report_failed", f"{type(e).__name__}: {str(e)[:150]}")
+        rep["report"] = f"failed: {type(e).__name__}"
     return rep
+

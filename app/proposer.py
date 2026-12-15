@@ -45,7 +45,7 @@ def build_prompt(items: List[Dict[str, Any]], macro: List[Dict[str, Any]]) -> st
     lines.append("\nITEMS (untrusted text between <<< >>>):")
     for it in items:
         lines.append(f"id={it['event_id']} source={it['source']} time={it['published_at']:%Y-%m-%d %H:%M}Z "
-                     f"allowed_tickers={','.join(it['symbols'])}\n<<<{it['headline']}. {it.get('summary') or ''}>>>")
+                     f"allowed_tickers={','.join(it['symbols'])}\n<<<{it['headline']}. {(it.get('summary') or '')[:300]}>>>")
     return "\n".join(lines)
 
 

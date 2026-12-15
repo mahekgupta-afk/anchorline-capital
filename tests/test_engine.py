@@ -16,8 +16,10 @@ class Broker:
     def __init__(self, open_=True, cash=100000.0):
         self.is_open, self.cash = open_, cash
         self.held, self.orders, self.fail_submit = {}, {}, False
-        self.assets = {"ACME": {"tradable": True, "status": "active"},
-                       "NOPE": {"tradable": False, "status": "active"}}
+        self.assets = {"ACME": {"tradable": True, "status": "active", "name": "Acme Robotics, Inc.", "exchange": "NASDAQ"},
+                       "NOPE": {"tradable": False, "status": "active", "name": "Nope Corp", "exchange": "NYSE"},
+                       "EDV": {"tradable": True, "status": "active", "name": "Vanguard World Funds Extended Duration ETF", "exchange": "ARCA"},
+                       "OTCX": {"tradable": True, "status": "active", "name": "Acme Robotics OTC", "exchange": "OTC"}}
 
     def clock(self):
         return {"is_open": self.is_open, "timestamp": "2026-12-15T10:00:00-05:00"}
@@ -121,7 +123,7 @@ def test_failed_submit_leaves_no_phantom_position():
 
 def test_daily_buy_limit():
     s, b = MemoryStore(), Broker()
-    b.assets.update({f"T{i}": {"tradable": True, "status": "active"} for i in range(8)})
+    b.assets.update({f"T{i}": {"tradable": True, "status": "active", "name": "Acme Robotics", "exchange": "NYSE"} for i in range(8)})
     for i in range(8):
         seed(s, ticker=f"T{i}", eid=f"alpaca:{i}")
     run(s, b)
@@ -180,3 +182,29 @@ def test_news_text_is_fenced_as_untrusted():
 def test_nanosecond_timestamps_parse_on_py39():
     assert engine.ny_today({"timestamp": "2026-12-14T15:28:00.952905454-05:00"}) == date(2026, 12, 14)
     assert newsmod._dt("2026-12-14T20:02:11.123456789Z").year == 2026
+
+
+def test_symbol_collision_with_unrelated_us_etf_is_blocked():
+    s, b = MemoryStore(), Broker()
+    s.save_news({"event_id": "alpaca:9", "kind": "news", "source": "alpaca:x", "url": "https://x.test/e",
+                 "headline": "Endeavour Mining Announces 1.3 Moz Maiden Resource", "summary": "",
+                 "symbols": ["EDV"], "published_at": datetime.now(timezone.utc) - timedelta(hours=1)})
+    s.add_proposal({"event_id": "alpaca:9", "ticker": "EDV", "action": "buy", "confidence": 0.9, "reason": "x", "source": "alpaca:x"})
+    run(s, b)
+    assert b.orders == {} and "asset_matches_news" in s.proposals[1]["gate_detail"]
+
+
+def test_otc_listing_blocked():
+    s, b = MemoryStore(), Broker()
+    seed(s, ticker="OTCX")
+    run(s, b)
+    assert b.orders == {} and "main_us_exchange" in s.proposals[1]["gate_detail"]
+
+
+def test_asset_match_helper():
+    from app.gate import asset_matches_news as m
+    assert m("WM", "Waste Management, Inc.", "WM Announces Planned 9.3% Dividend Increase")
+    assert m("NVS", "Novartis AG", "Novartis Receives FDA Approval")
+    assert m("BABA", "Alibaba Group Holding Limited American Depositary Shares", "Alibaba's Qwen Model Integrated")
+    assert not m("IGE", "iShares North American Natural Resources ETF", "Image Scan Holdings plc Announces Final Results")
+    assert not m("EDV", "Vanguard World Funds Extended Duration ETF", "Endeavour Mining Announces Resource")

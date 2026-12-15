@@ -18,6 +18,6 @@ def proposal():
 @pytest.fixture
 def ctx():
     return GateContext(now=NOW, equity=100_000, cash=100_000, positions={}, pending_orders=[],
-                       tradable=True, market_open=True, link_ok=True, reason_saved=True,
+                       tradable=True, asset_name="Acme Robotics, Inc.", exchange="NASDAQ", market_open=True, link_ok=True, reason_saved=True,
                        exit_date=date(2026, 12, 17), today=date(2026, 12, 15),
                        settings=RuleSettings(), settings_current=True)

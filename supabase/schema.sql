@@ -91,3 +91,22 @@ create table if not exists source_trust (
   trust numeric not null default 1.0,
   updated_at timestamptz not null default now()
 );
+
+-- Phase 3 additions -------------------------------------------------------
+create table if not exists emails (
+  message_id text primary key,
+  from_addr text, subject text, received_at timestamptz,
+  auth_ok boolean not null default false, auth_detail text,
+  status text not null,                 -- applied | partly_applied_paused | paused_unclear | refused | info | rejected_auth | error
+  applied jsonb, note text,
+  reported boolean not null default false,
+  created_at timestamptz not null default now()
+);
+create table if not exists report_log (
+  id bigserial primary key,
+  open_date date not null unique,       -- the US session this report precedes
+  kind text not null default 'daily',
+  subject text, body text,
+  sent_ok boolean not null, detail text,
+  created_at timestamptz not null default now()
+);
