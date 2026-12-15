@@ -24,9 +24,22 @@ class Gemini:
         return (pin * self.env.gemini_price_in_per_m + pout * self.env.gemini_price_out_per_m) / 1e6
 
     def generate_json(self, purpose: str, system: str, user: str, schema: Dict[str, Any]) -> Dict[str, Any]:
-        if self.store.ai_calls_today() >= self.env.ai_daily_call_cap:
-            raise AIUnavailable("daily AI call cap reached")
-        m = self.env.gemini_model
+        """Try the main model, then the fallback model. Every attempt is logged with tokens and cost."""
+        models = [self.env.gemini_model]
+        fb = self.env.gemini_fallback_model
+        if fb and fb != self.env.gemini_model:
+            models.append(fb)
+        last: Optional[Exception] = None
+        for m in models:
+            if self.store.ai_calls_today() >= self.env.ai_daily_call_cap:
+                raise AIUnavailable("daily AI call cap reached")
+            try:
+                return self._call(m, purpose, system, user, schema)
+            except AIUnavailable as e:
+                last = e
+        raise AIUnavailable(str(last))
+
+    def _call(self, m: str, purpose: str, system: str, user: str, schema: Dict[str, Any]) -> Dict[str, Any]:
         body = {"systemInstruction": {"parts": [{"text": system}]},
                 "contents": [{"role": "user", "parts": [{"text": user}]}],
                 "generationConfig": {"responseMimeType": "application/json", "responseSchema": schema,
@@ -34,14 +47,13 @@ class Gemini:
         row = {"purpose": purpose, "model": m, "ok": False}
         try:
             r = self.http.post(f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
-                               headers={"x-goog-api-key": self.env.gemini_api_key}, json=body)
+                               headers={"x-goog-api-key": self.env.gemini_api_key}, json=body, timeout=75)
             r.raise_for_status()
             j = r.json()
             u = j.get("usageMetadata", {})
             pin, cand, th = u.get("promptTokenCount", 0), u.get("candidatesTokenCount", 0), u.get("thoughtsTokenCount", 0)
             row.update(prompt_tokens=pin, output_tokens=cand, thought_tokens=th, cost_usd=self.cost(pin, cand + th))
-            text = j["candidates"][0]["content"]["parts"][0]["text"]
-            out = json.loads(text)
+            out = json.loads(j["candidates"][0]["content"]["parts"][0]["text"])
             row["ok"] = True
             return out
         except Exception as e:

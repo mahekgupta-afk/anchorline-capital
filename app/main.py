@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 
 import httpx
 from apscheduler.schedulers.background import BackgroundScheduler
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import HTMLResponse, RedirectResponse, JSONResponse
 
 from .alpaca import AlpacaClient
 from .config import Env
@@ -80,3 +81,41 @@ def healthz():
 @app.get("/status")
 def status():
     return state
+
+
+from . import dashboard as dash  # noqa: E402
+
+
+def _view(request: Request, renderer):
+    env, store, broker, http, llm = request.app.state.ctx
+    try:
+        return HTMLResponse(renderer(dash.gather(store, broker)))
+    except Exception as e:                                   # never show internals
+        log.exception("dashboard failed")
+        return HTMLResponse("<h1>Dashboard temporarily unavailable</h1><p>Please refresh in a minute.</p>", status_code=503)
+
+
+@app.get("/", include_in_schema=False)
+def root():
+    return RedirectResponse("/karthik")
+
+
+@app.get("/karthik", response_class=HTMLResponse)
+def karthik(request: Request):
+    return _view(request, dash.render_karthik)
+
+
+@app.get("/family", response_class=HTMLResponse)
+def family(request: Request):
+    return _view(request, dash.render_family)
+
+
+@app.get("/anand", response_class=HTMLResponse)
+def anand(request: Request):
+    return _view(request, dash.render_anand)
+
+
+@app.get("/api/summary")
+def api_summary(request: Request):
+    env, store, broker, http, llm = request.app.state.ctx
+    return JSONResponse(dash.summary_json(dash.gather(store, broker)))

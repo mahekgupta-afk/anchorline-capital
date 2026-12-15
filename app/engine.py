@@ -202,6 +202,11 @@ def run_cycle(env, store, broker, http, llm: Optional[Any]) -> Dict[str, Any]:
     except Exception as e:
         store.log_incident("safety_step_failed", f"{type(e).__name__}: {str(e)[:150]}")
         rep["safety_error"] = str(e)[:100]
+    try:
+        a = broker.account()
+        store.save_snapshot(float(a["equity"]), float(a["cash"]))
+    except Exception as e:
+        store.log_incident("snapshot_failed", f"{type(e).__name__}: {str(e)[:100]}")
     healthy, detail = check_health(store, broker)
     rep["healthy"] = healthy
     if not healthy:

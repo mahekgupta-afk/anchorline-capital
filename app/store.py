@@ -42,6 +42,7 @@ class MemoryStore:
         self.settings: List[RuleSettings] = []
         self.mails: Dict[str, Dict[str, Any]] = {}
         self.reports: List[Dict[str, Any]] = []
+        self.snaps: List[Dict[str, Any]] = []
         self._ids = itertools.count(1)
 
     # --- positions
@@ -160,6 +161,37 @@ class MemoryStore:
 
     def save_report(self, row):
         self.reports.append(dict(row, created_at=_now()))
+
+    # --- Phase 4: dashboard data
+    def save_snapshot(self, equity, cash):
+        self.snaps.append({"equity": float(equity), "cash": float(cash), "created_at": _now()})
+
+    def snapshots(self, limit=800):
+        return list(self.snaps)[-limit:]
+
+    def ai_cost_by_day(self):
+        days = {}
+        for c in self.ai_calls:
+            d = c["created_at"].date()
+            x = days.setdefault(d, {"day": d, "calls": 0, "failed": 0, "tokens": 0, "cost": 0.0})
+            x["calls"] += 1
+            x["failed"] += 0 if c.get("ok") else 1
+            x["tokens"] += (c.get("prompt_tokens") or 0) + (c.get("output_tokens") or 0) + (c.get("thought_tokens") or 0)
+            x["cost"] += float(c.get("cost_usd") or 0)
+        return [days[k] for k in sorted(days)]
+
+    def recent_mails(self, limit=20):
+        return [dict(m) for m in list(self.mails.values())[-limit:]]
+
+    def mail_counts(self):
+        ms = list(self.mails.values())
+        return {"verified": sum(1 for m in ms if m.get("auth_ok")), "other": sum(1 for m in ms if not m.get("auth_ok"))}
+
+    def all_trust(self):
+        return dict(self.trust)
+
+    def settings_history(self):
+        return list(self.settings)
 
 
 class PostgresStore:
@@ -315,3 +347,30 @@ class PostgresStore:
                 "on conflict (open_date) do update set subject=excluded.subject, body=excluded.body, "
                 "sent_ok=excluded.sent_ok, detail=excluded.detail, created_at=now()",
                 [row["open_date"], row.get("kind", "daily"), row["subject"], row["body"], row["sent_ok"], row.get("detail")])
+
+    # Phase 4: dashboard data
+    def save_snapshot(self, equity, cash):
+        self._q("insert into equity_snapshots (equity, cash) values (%s,%s)", [equity, cash])
+
+    def snapshots(self, limit=800):
+        rows = self._q("select equity, cash, created_at from equity_snapshots order by id desc limit %s", [limit]).fetchall()
+        return [{"equity": float(r["equity"]), "cash": float(r["cash"]), "created_at": r["created_at"]} for r in reversed(rows)]
+
+    def ai_cost_by_day(self):
+        rows = self._q("select (created_at at time zone 'UTC')::date d, count(*) n, count(*) filter (where not ok) f, "
+                       "coalesce(sum(coalesce(prompt_tokens,0)+coalesce(output_tokens,0)+coalesce(thought_tokens,0)),0) t, "
+                       "coalesce(sum(cost_usd),0) c from ai_calls group by 1 order by 1").fetchall()
+        return [{"day": r["d"], "calls": r["n"], "failed": r["f"], "tokens": int(r["t"]), "cost": float(r["c"])} for r in rows]
+
+    def recent_mails(self, limit=20):
+        return self._q("select message_id, from_addr, auth_ok, status, applied, note, received_at from emails order by created_at desc limit %s", [limit]).fetchall()
+
+    def mail_counts(self):
+        r = self._q("select count(*) filter (where auth_ok) v, count(*) filter (where not auth_ok) o from emails").fetchone()
+        return {"verified": r["v"], "other": r["o"]}
+
+    def all_trust(self):
+        return {r["source"]: float(r["trust"]) for r in self._q("select source, trust from source_trust order by source").fetchall()}
+
+    def settings_history(self):
+        return [settings_from_json(r["settings"]) for r in self._q("select settings from rule_settings order by version").fetchall()]

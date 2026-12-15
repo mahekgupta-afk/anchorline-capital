@@ -110,3 +110,11 @@ create table if not exists report_log (
   sent_ok boolean not null, detail text,
   created_at timestamptz not null default now()
 );
+
+-- Phase 4 additions -------------------------------------------------------
+create table if not exists equity_snapshots (
+  id bigserial primary key,
+  equity numeric not null,
+  cash numeric not null,
+  created_at timestamptz not null default now()
+);

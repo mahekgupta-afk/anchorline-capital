@@ -32,9 +32,10 @@ class Env:
     sec_contact_email: str = ""
     gemini_api_key: str = ""
     gemini_model: str = ""
+    gemini_fallback_model: str = ""
     gemini_price_in_per_m: float = 0.0
     gemini_price_out_per_m: float = 0.0
-    ai_daily_call_cap: int = 150
+    ai_daily_call_cap: int = 300
     gmail_address: str = ""
     gmail_app_password: str = ""
     report_to: str = "squad_1@pg27.mesaschool.co"
@@ -55,9 +56,10 @@ class Env:
             sec_contact_email=e.get("SEC_CONTACT_EMAIL", ""),
             gemini_api_key=e.get("GEMINI_API_KEY", ""),
             gemini_model=e.get("GEMINI_MODEL", ""),
+            gemini_fallback_model=e.get("GEMINI_FALLBACK_MODEL", "gemini-3.5-flash-lite"),
             gemini_price_in_per_m=float(e.get("GEMINI_PRICE_IN_PER_M") or 0),
             gemini_price_out_per_m=float(e.get("GEMINI_PRICE_OUT_PER_M") or 0),
-            ai_daily_call_cap=int(e.get("AI_DAILY_CALL_CAP") or 150),
+            ai_daily_call_cap=int(e.get("AI_DAILY_CALL_CAP") or 300),
             gmail_address=e.get("GMAIL_ADDRESS", ""),
             gmail_app_password=e.get("GMAIL_APP_PASSWORD", "").replace(" ", ""),
             report_to=(e.get("REPORT_TO") or "squad_1@pg27.mesaschool.co").strip(),
