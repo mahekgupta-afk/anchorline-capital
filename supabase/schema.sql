@@ -118,3 +118,15 @@ create table if not exists equity_snapshots (
   cash numeric not null,
   created_at timestamptz not null default now()
 );
+
+-- Phase 5 additions -------------------------------------------------------
+create table if not exists trust_log (
+  id bigserial primary key,
+  position_id bigint unique,
+  source text not null,
+  old_trust numeric not null,
+  new_trust numeric not null,
+  ret_pct numeric,
+  note text,
+  created_at timestamptz not null default now()
+);

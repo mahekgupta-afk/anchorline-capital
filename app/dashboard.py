@@ -60,7 +60,7 @@ def gather(store, broker) -> Dict[str, Any]:
          "top_symbol": top[0] if top else None, "top_pct": (top[1] / equity * 100) if top and equity else 0.0,
          "invested": sum(mv.values()), "snaps": store.snapshots(), "cost_days": store.ai_cost_by_day(),
          "cost_total": store.ai_cost(None), "mails": store.recent_mails(15), "mail_counts": store.mail_counts(),
-         "trust": store.all_trust(), "settings": store.latest_settings(), "updated": datetime.now(timezone.utc)}
+         "trust": store.all_trust(), "trust_log": store.trust_log(15), "settings": store.latest_settings(), "updated": datetime.now(timezone.utc)}
     _cache.update(t=time.time(), v=v)
     return v
 
@@ -159,6 +159,8 @@ def render_karthik(v: Dict[str, Any]) -> str:
                  f"<tr><td>Buys</td><td>{'PAUSED: ' + e(s.paused_reason) if s.buys_paused else 'active'}</td></tr>"
                  f"<tr><td>Max new buys a day</td><td>{s.max_buys_per_day}</td></tr><tr><td>Blocked tickers</td><td>{e(', '.join(s.blocked_tickers) or 'none')}</td></tr>")
     trust = "".join(f"<tr><td>{e(k)}</td><td>{x:.2f}</td></tr>" for k, x in sorted(v["trust"].items())) or '<tr><td colspan="2" class="note">Every source starts at 1.00. Scores change only after a trade closes.</td></tr>'
+    tl = "".join(f'<tr><td>{when(r["created_at"])}</td><td>{e(r["source"])}</td><td>{float(r["old_trust"]):.2f} to {float(r["new_trust"]):.2f}</td><td>{e(r["note"] or "")}</td></tr>' for r in v["trust_log"]) \
+        or '<tr><td colspan="4" class="note">No learning yet: nothing has closed.</td></tr>'
     body = (f'<h1>Investment head view</h1><p class="sub">Every trade, why it was made, and what the system costs to run.</p>{tiles_wrap(t)}'
             f'<h2>Portfolio value</h2><div class="card">{chart(v["snaps"])}</div>'
             f'<h2>Every trade</h2><div class="card"><table><tr><th>Bought</th><th>Stock</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Status</th><th>Reason and source</th></tr>{rows}</table></div>'
@@ -167,7 +169,9 @@ def render_karthik(v: Dict[str, Any]) -> str:
             f'<h2>Rule changes by email</h2><div class="card"><table><tr><th>Received</th><th>Outcome</th><th>What changed</th></tr>{mails}</table>'
             f'<p class="note">Verified: {mc["verified"]}. Other emails ({mc["other"]}) were treated as information only. Email text is never shown here.</p></div>'
             f'<h2>Rules in force now</h2><div class="card"><table>{rules}</table></div>'
-            f'<h2>How much each news source is trusted</h2><div class="card"><table><tr><th>Source</th><th>Trust</th></tr>{trust}</table></div>')
+            f'<h2>How much each news source is trusted</h2><div class="card"><table><tr><th>Source</th><th>Trust</th></tr>{trust}</table>'
+            f'<p class="note">Scale 0.20 to 1.50, every source starts at 1.00. After a trade closes, its news source moves up or down by the trade return (at most 0.10 per trade). Trust only changes how ideas are ranked; the rule gate still decides every order.</p>'
+            f'<table><tr><th>When</th><th>Source</th><th>Change</th><th>Why</th></tr>{tl}</table></div>')
     return page("Investment head", "karthik", body, v)
 
 

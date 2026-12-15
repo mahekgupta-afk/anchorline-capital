@@ -7,6 +7,7 @@ from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
+from .learning import learn_from_close
 from . import news as newsmod
 from .calendar import exit_deadline
 from .exits import check_health, run_exits, run_trims
@@ -63,6 +64,12 @@ def reconcile_orders(store, broker) -> List[str]:
             pnl = (px - float(p["entry_price"] or px)) * qty
             store.close_position(p["id"], exit_price=px, pnl=pnl, closed_at=datetime.now(timezone.utc))
             out.append(f"{p['ticker']}: sold @ {px} pnl {pnl:+.2f}")
+            try:
+                ch = learn_from_close(store, p, pnl)
+                if ch:
+                    out.append(f"trust {ch['source']}: {ch['old']:.2f} -> {ch['new']:.2f} ({ch['note']})")
+            except Exception as e:
+                store.log_incident("learning_failed", f"{type(e).__name__}: {str(e)[:120]}")
     return out
 
 

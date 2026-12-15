@@ -39,6 +39,7 @@ class MemoryStore:
         self.proposals: Dict[int, Dict[str, Any]] = {}
         self.ai_calls: List[Dict[str, Any]] = []
         self.trust: Dict[str, float] = {}
+        self.trust_rows: List[Dict[str, Any]] = []
         self.settings: List[RuleSettings] = []
         self.mails: Dict[str, Dict[str, Any]] = {}
         self.reports: List[Dict[str, Any]] = []
@@ -192,6 +193,19 @@ class MemoryStore:
 
     def settings_history(self):
         return list(self.settings)
+
+    # --- Phase 5: trust learning
+    def set_trust(self, source, value):
+        self.trust[source] = float(value)
+
+    def log_trust(self, row):
+        self.trust_rows.append(dict(row, created_at=_now()))
+
+    def trust_logged(self, position_id) -> bool:
+        return any(r["position_id"] == position_id for r in self.trust_rows)
+
+    def trust_log(self, limit=30):
+        return list(reversed(self.trust_rows))[:limit]
 
 
 class PostgresStore:
@@ -374,3 +388,19 @@ class PostgresStore:
 
     def settings_history(self):
         return [settings_from_json(r["settings"]) for r in self._q("select settings from rule_settings order by version").fetchall()]
+
+    # Phase 5: trust learning
+    def set_trust(self, source, value):
+        self._q("insert into source_trust (source, trust) values (%s,%s) on conflict (source) do update "
+                "set trust=excluded.trust, updated_at=now()", [source, value])
+
+    def log_trust(self, row):
+        self._q("insert into trust_log (position_id, source, old_trust, new_trust, ret_pct, note) values (%s,%s,%s,%s,%s,%s) "
+                "on conflict (position_id) do nothing",
+                [row["position_id"], row["source"], row["old_trust"], row["new_trust"], row["ret_pct"], row["note"]])
+
+    def trust_logged(self, position_id) -> bool:
+        return self._q("select 1 from trust_log where position_id=%s", [position_id]).fetchone() is not None
+
+    def trust_log(self, limit=30):
+        return self._q("select source, old_trust, new_trust, ret_pct, note, created_at from trust_log order by id desc limit %s", [limit]).fetchall()

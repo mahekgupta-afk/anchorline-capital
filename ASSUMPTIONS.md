@@ -30,3 +30,9 @@
 - The report is sent in the 60 minutes before the US open, once per session. If the service starts later than that on a session day, one report is sent marked LATE; nothing is backdated.
 - Symbol-collision guard: Alpaca news often tags foreign-listed companies with short symbols that are different US securities (for example EDV, IGE). A buy needs a main US exchange listing and the asset name (or the exact ticker) in the story.
 - If the AI is down when a rule email arrives, the email is left unprocessed and retried each cycle.
+
+## Phase 4 and 5
+- Dashboards are public and read-only, with no login, as the brief asks. They show structured outcomes only: no keys, no email text. The family page splits the single $100,000 portfolio 1/14 each; the brief does not say how, so this is an assumption stated on the page.
+- AI cost is computed from token counts times `GEMINI_PRICE_*` settings. If they are zero (free tier), the dashboard shows $0.0000 while still showing calls and tokens. Hosting and database are on free plans ($0).
+- Gemini calls fall back to a lighter model after a timeout or 5xx; each attempt is logged.
+- Source trust: starts at 1.00, range 0.20 to 1.50. Changes only after a trade closes: delta = return% x 4, capped at +/-0.10 per trade, one update per position, every change logged in `trust_log` and shown on the dashboard. Trust only ranks proposals; the rule gate is unchanged.
