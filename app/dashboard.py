@@ -66,40 +66,21 @@ def gather(store, broker) -> Dict[str, Any]:
 
 
 CSS = """
-:root{--bg:#f5f6f8;--ink:#161b26;--mute:#4f5868;--line:#dde1e8;--navy:#14213d;--acc:#1f4fd8;--up:#0b6b36;--down:#b3261e}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif}
-header{background:var(--navy);color:#fff;padding:14px 24px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:center;justify-content:space-between}
-header b{font-weight:600;font-size:18px;letter-spacing:.2px}
-nav{display:flex;gap:4px;flex-wrap:wrap}
-nav a{color:#c9d3ee;text-decoration:none;padding:7px 14px;border-radius:6px}
-nav a:hover{background:rgba(255,255,255,.1);color:#fff}
-nav a.on{background:#fff;color:var(--navy);font-weight:600}
-a{color:var(--acc)}
-a:focus-visible{outline:3px solid #f5a623;outline-offset:2px}
-.hero{background:#fff;border-bottom:1px solid var(--line);padding:30px 24px 22px}
-.hero>*{max-width:1100px;margin-left:auto;margin-right:auto}
-.hero h1{font-size:clamp(26px,4vw,34px);font-weight:650;line-height:1.15;margin:0 auto 6px}
-.hero p.sub{margin:0 auto;color:var(--mute);font-size:17px}
-.coin{display:none}
-main{max-width:1100px;margin:0 auto;padding:22px 16px 40px}
-h2{font-size:19px;font-weight:650;margin:30px 0 10px}
-p.sub{color:var(--mute)}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:4px 0}
-.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px}
-.tile small{display:block;color:var(--mute);font-size:13px}
-.tile b{font-weight:650;font-size:22px}
-.up{color:var(--up)}.down{color:var(--down)}
-.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;overflow-x:auto}
-table{border-collapse:collapse;width:100%;font-size:14px}
-th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
-tr:last-child td{border-bottom:0}
+:root{--bg:#f6f7f9;--card:#fff;--ink:#14181f;--mute:#5b6472;--line:#e3e6eb;--up:#0b7a3b;--down:#b3261e;--acc:#1f4fd8}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{background:#0f1c3a;color:#fff;padding:14px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header b{font-size:17px;letter-spacing:.2px}nav a{color:#cfd8f3;margin-right:14px;text-decoration:none;padding:4px 2px;border-bottom:2px solid transparent}
+nav a.on{color:#fff;border-bottom-color:#7aa2ff}main{max-width:1100px;margin:0 auto;padding:18px 16px 40px}
+h1{font-size:22px;margin:6px 0 2px}h2{font-size:17px;margin:26px 0 8px}p.sub{color:var(--mute);margin:0 0 14px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin:14px 0}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}.tile small{color:var(--mute);display:block}
+.tile b{font-size:21px}.up{color:var(--up)}.down{color:var(--down)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
 th{color:var(--mute);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.4px}
-.note{color:var(--mute);font-size:13px}
-.pill{display:inline-block;padding:1px 9px;border-radius:99px;background:#eef1f6;font-size:12px}
-svg[role=img]{background:#fff}
-footer{max-width:1100px;margin:0 auto;padding:0 16px 30px;color:var(--mute);font-size:13px}
-@media(max-width:640px){header{padding:12px 14px}.hero{padding:22px 14px 16px}th,td{padding:6px 5px;font-size:13px}.tile b{font-size:19px}}
+.note{color:var(--mute);font-size:13px}.pill{display:inline-block;padding:1px 8px;border-radius:99px;background:#eef1f6;font-size:12px}
+a{color:var(--acc)}footer{max-width:1100px;margin:0 auto;padding:0 16px 30px;color:var(--mute);font-size:13px}
+@media(max-width:600px){th,td{padding:6px 4px;font-size:13px}.tile b{font-size:18px}}
 """
 
 
@@ -125,39 +106,12 @@ def chart(snaps: List[Dict[str, Any]], scale: float = 1.0, label: str = "Portfol
             f'<div class="note">Dashed line = starting value {money(base)}. {when(pts[0][0])} to {when(pts[-1][0])}.</div>')
 
 
-COIN = ('<svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" focusable="false">'
-        '<ellipse cx="50" cy="56" rx="44" ry="44" fill="#000"/><circle cx="50" cy="50" r="44" fill="#FF90E8" stroke="#000" stroke-width="1.5"/>'
-        '<circle cx="50" cy="50" r="33" fill="none" stroke="#000" stroke-width="1.5"/>'
-        '<text x="50" y="64" text-anchor="middle" font-size="42" font-family="Space Grotesk,system-ui,sans-serif" fill="#000">$</text></svg>')
-COINS = [("-30px", "18%", None, "130px", "-14deg", "0s", "6"), ("6%", "-26px", None, "90px", "18deg", ".6s", "10"),
-         (None, "12%", "-34px", "140px", "12deg", "1.2s", "-7"), (None, "-30px", "7%", "100px", "-20deg", "1.8s", "9")]
-
-
-def coins_html() -> str:
-    out = []
-    for left, top, right, size, rot, delay, depth in COINS:
-        pos = (f"left:{left};" if left else "") + (f"right:{right};" if right else "") + f"top:{top};"
-        out.append(f'<div class="coin" data-depth="{depth}" style="{pos}--s:{size};--r:{rot};--d:{delay}">{COIN}</div>')
-    return "".join(out)
-
-
-JS = ("(function(){var c=document.querySelectorAll('.coin');if(!c.length||matchMedia('(prefers-reduced-motion: reduce)').matches)return;"
-      "addEventListener('pointermove',function(e){var x=e.clientX/innerWidth-.5,y=e.clientY/innerHeight-.5;"
-      "c.forEach(function(n){var d=+n.dataset.depth||0;n.style.setProperty('--px',(x*d*2)+'px');n.style.setProperty('--py',(y*d*2)+'px')})})})();")
-
-
 def page(title: str, active: str, body: str, v: Dict[str, Any]) -> str:
     nav = "".join(f'<a href="/{k}" class="{"on" if k == active else ""}">{n}</a>'
                   for k, n in (("karthik", "Investment head"), ("family", "Family view"), ("anand", "Owner summary")))
-    cut = body.find("</p>")
-    hero, rest = (body[:cut + 4], body[cut + 4:]) if body.startswith("<h1>") and cut > 0 else ("", body)
-    hero_html = f'<section class="hero">{hero}</section>' if hero else ""
-    main_html = f"<main>{rest}</main>" if hero else f"<main>{body}</main>"
     return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<meta http-equiv="refresh" content="60"><title>{e(title)} | Anchorline Capital</title>'
-            f'<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
-            f'<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400&display=swap"><style>{CSS}</style></head><body>'
-            f'<header><b>Anchorline Capital</b><nav aria-label="Pages">{nav}</nav></header>{hero_html}{main_html}'
+            f'<meta http-equiv="refresh" content="60"><title>{e(title)} | Anchorline Capital</title><style>{CSS}</style></head><body>'
+            f'<header><b>Anchorline Capital</b><nav>{nav}</nav></header><main>{body}</main>'
             f'<footer>Paper trading only: pretend money, real prices. A learning exercise, not investment advice. '
             f'Updated {when(v["updated"])}; refreshes every minute.</footer></body></html>')
 
