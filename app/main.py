@@ -131,6 +131,20 @@ def api_cycle(request: Request):
     return JSONResponse({k: (v if k != "report" else {"at": v.get("at"), "healthy": v.get("healthy")}) for k, v in out.items()})
 
 
+@app.get("/api/netcheck", include_in_schema=False)
+def netcheck():
+    """Connection-only check (no login, no mail sent): can this host reach Gmail's mail servers?"""
+    import socket
+    out = {}
+    for host, port in (("smtp.gmail.com", 465), ("smtp.gmail.com", 587), ("imap.gmail.com", 993)):
+        try:
+            socket.create_connection((host, port), timeout=8).close()
+            out[f"{host}:{port}"] = "reachable"
+        except Exception as e:
+            out[f"{host}:{port}"] = f"blocked ({type(e).__name__})"
+    return out
+
+
 from . import dashboard as dash  # noqa: E402
 
 
