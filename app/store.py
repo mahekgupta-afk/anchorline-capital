@@ -7,7 +7,7 @@ from __future__ import annotations
 import itertools
 import json
 from dataclasses import asdict
-from datetime import date, datetime, timezone
+from datetime import timedelta, date, datetime, timezone
 from typing import Any, Dict, List, Optional
 
 from .rules_config import RuleSettings
@@ -40,6 +40,7 @@ class MemoryStore:
         self.ai_calls: List[Dict[str, Any]] = []
         self.trust: Dict[str, float] = {}
         self.trust_rows: List[Dict[str, Any]] = []
+        self.cycles: List[Dict[str, Any]] = []
         self.settings: List[RuleSettings] = []
         self.mails: Dict[str, Dict[str, Any]] = {}
         self.reports: List[Dict[str, Any]] = []
@@ -206,6 +207,23 @@ class MemoryStore:
 
     def trust_log(self, limit=30):
         return list(reversed(self.trust_rows))[:limit]
+
+    # --- serverless: shared cycle lease and cycle log
+    def acquire_cycle_lease(self, seconds) -> bool:
+        now = _now()
+        if getattr(self, "_lease_until", None) and self._lease_until > now:
+            return False
+        self._lease_until = now + timedelta(seconds=seconds)
+        return True
+
+    def save_cycle(self, report, error=None):
+        self.cycles.append({"at": _now(), "report": report, "error": error})
+
+    def last_cycle(self):
+        return dict(self.cycles[-1]) if self.cycles else None
+
+    def cycle_count(self) -> int:
+        return len(self.cycles)
 
 
 class PostgresStore:
@@ -404,3 +422,21 @@ class PostgresStore:
 
     def trust_log(self, limit=30):
         return self._q("select source, old_trust, new_trust, ret_pct, note, created_at from trust_log order by id desc limit %s", [limit]).fetchall()
+
+    # serverless: shared cycle lease (works across Render and Vercel) and cycle log
+    def acquire_cycle_lease(self, seconds) -> bool:
+        r = self._q("update cycle_lock set locked_until = now() + make_interval(secs => %s) "
+                    "where id = 1 and locked_until < now() returning id", [seconds]).fetchone()
+        return r is not None
+
+    def save_cycle(self, report, error=None):
+        import json
+        self._q("insert into cycle_log (report, error) values (%s::jsonb, %s)", [json.dumps(report, default=str), error])
+        self._q("delete from cycle_log where at < now() - interval '4 days'")
+
+    def last_cycle(self):
+        r = self._q("select at, report, error from cycle_log order by id desc limit 1").fetchone()
+        return dict(r) if r else None
+
+    def cycle_count(self) -> int:
+        return int(self._q("select count(*) n from cycle_log").fetchone()["n"])

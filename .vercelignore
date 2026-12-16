@@ -1,0 +1,7 @@
+.venv
+tests
+scripts
+reports
+.github
+supabase
+*.md

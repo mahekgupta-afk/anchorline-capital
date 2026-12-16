@@ -130,3 +130,16 @@ create table if not exists trust_log (
   note text,
   created_at timestamptz not null default now()
 );
+
+-- Vercel/serverless additions ----------------------------------------------
+create table if not exists cycle_lock (
+  id int primary key,
+  locked_until timestamptz not null default 'epoch'
+);
+insert into cycle_lock (id) values (1) on conflict do nothing;
+create table if not exists cycle_log (
+  id bigserial primary key,
+  at timestamptz not null default now(),
+  report jsonb,
+  error text
+);
