@@ -221,6 +221,8 @@ def process_inbox(env, store, llm, send, imap_factory=None, now=None) -> List[st
             store.save_settings(new, source_email=mid)
         store.save_mail(dict(row, status=status, note=note, applied=info))
         out.append(f"{status}: {note[:80]}")
+        if send is None:                              # this host cannot send mail; the daily report confirms the change
+            continue
         try:
             send(env, row["from_addr"], f"Re: {subj}",
                  f"Thank you. Your email was received and verified ({detail}).\n\n{note}\n\n"

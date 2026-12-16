@@ -1,0 +1,32 @@
+# Copy this file to .github/workflows/daily-report.yml on GitHub.
+# Free: public repositories get unlimited Actions minutes. It only sends the daily report email
+# (Render's free plan blocks outbound mail). Trading keeps running on Render.
+name: daily-report
+on:
+  schedule:
+    # Every 10 minutes from 13:00 to 14:59 UTC on weekdays. The US open is 14:30 UTC in winter, so the
+    # 60-minute report window is 13:30-14:30 UTC; the script only sends when due and never twice.
+    - cron: "7,17,27,37,47,57 13-14 * * 1-5"
+  workflow_dispatch: {}
+permissions:
+  contents: read
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python scripts/send_report.py
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          ALPACA_BASE_URL: ${{ secrets.ALPACA_BASE_URL }}
+          ALPACA_DATA_URL: ${{ secrets.ALPACA_DATA_URL }}
+          ALPACA_KEY_ID: ${{ secrets.ALPACA_KEY_ID }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+          GMAIL_ADDRESS: ${{ secrets.GMAIL_ADDRESS }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}

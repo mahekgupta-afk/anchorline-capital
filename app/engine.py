@@ -227,7 +227,7 @@ def run_cycle(env, store, broker, http, llm: Optional[Any]) -> Dict[str, Any]:
         if env.gmail_address and llm is not None:
             from .mailer import send_email
             from .rulemail import process_inbox
-            rep["mail"] = process_inbox(env, store, llm, send_email)
+            rep["mail"] = process_inbox(env, store, llm, send_email if env.mail_send else None)
             settings = get_settings(store)            # pick up any accepted change at once
         else:
             rep["mail"] = "mail or AI not configured"
@@ -258,7 +258,9 @@ def run_cycle(env, store, broker, http, llm: Optional[Any]) -> Dict[str, Any]:
         rep["orders"] = f"failed: {type(e).__name__}"
     # 4. Daily report before the US open (a failure here never affects trading)
     try:
-        if env.gmail_address:
+        if env.gmail_address and not env.mail_send:
+            rep["report"] = "sent by the external job (MAIL_SEND off here)"
+        elif env.gmail_address:
             from .report import send_if_due
             rep["report"] = send_if_due(env, store, broker)
     except Exception as e:

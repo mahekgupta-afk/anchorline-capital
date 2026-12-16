@@ -39,6 +39,7 @@ class Env:
     gmail_address: str = ""
     gmail_app_password: str = ""
     report_to: str = "squad_1@pg27.mesaschool.co"
+    mail_send: bool = True            # False on hosts that block outbound mail; an external job sends instead
     rule_change_from: str = "squad_1@pg27.mesaschool.co"
 
     @staticmethod
@@ -63,6 +64,7 @@ class Env:
             gmail_address=e.get("GMAIL_ADDRESS", ""),
             gmail_app_password=e.get("GMAIL_APP_PASSWORD", "").replace(" ", ""),
             report_to=(e.get("REPORT_TO") or "squad_1@pg27.mesaschool.co").strip(),
+            mail_send=(e.get("MAIL_SEND") or "on").strip().lower() not in ("off", "0", "false", "no"),
             rule_change_from=(e.get("RULE_CHANGE_FROM") or "squad_1@pg27.mesaschool.co").strip().lower(),
         )
 

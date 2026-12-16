@@ -237,3 +237,12 @@ def test_mail_tries_both_ports_and_reports_blocked_host(monkeypatch):
     with pytest.raises(OSError) as ei:
         mailer.send_email(env, "to@b.co", "s", "b")
     assert calls == [465, 587] and "may block outbound mail" in str(ei.value)
+
+
+def test_mail_send_off_still_applies_change_but_sends_no_ack():
+    assert Env.load({"MAIL_SEND": "off"}).mail_send is False and Env.load({}).mail_send is True
+    s = MemoryStore(); s.save_settings(RuleSettings())
+    llm = LLM({"changes": [{"field": "max_position_pct", "value": "0.05"}, {"field": "buy_cap_pct", "value": "0.05"},
+                           {"field": "target_position_pct", "value": "0.03"}], "unclear": [], "refused": [], "summary": "tighten"})
+    out = rulemail.process_inbox(ENV, s, llm, None, imap_factory=lambda: FakeImap([mk()]))
+    assert get_settings(s).max_position_pct == 0.05 and out and not any(i["kind"] == "rule_ack_failed" for i in s.incidents)
