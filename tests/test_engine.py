@@ -216,6 +216,6 @@ def test_symbol_without_market_data_is_rejected_not_retried_forever():
     seed(s, ticker="ACME")
     def no_price(sym):
         raise httpx.HTTPStatusError("404", request=httpx.Request("GET", "https://x"), response=httpx.Response(404))
-    b.latest_price = no_price
+    b.last_price = no_price
     run(s, b)
     assert b.orders == {} and s.proposals[1]["status"] == "rejected"
