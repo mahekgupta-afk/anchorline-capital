@@ -1,5 +1,5 @@
-# Copy this file to .github/workflows/daily-report.yml on GitHub.
-# Free: public repositories get unlimited Actions minutes. It only sends the daily report email
+# Sends the daily report email. Free: public repositories get unlimited Actions minutes.
+# (Render's free plan blocks outbound mail, so this job sends it; trading keeps running on Render.)
 # (Render's free plan blocks outbound mail). Trading keeps running on Render.
 name: daily-report
 on:
