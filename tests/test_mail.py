@@ -219,3 +219,21 @@ def test_report_summarises_other_senders_in_one_line():
     info = {"open_date": date(2026, 12, 15), "open_at": datetime(2026, 12, 15, 14, 30, tzinfo=timezone.utc), "late": False}
     b = report.build_report(s, {"equity": "100000", "cash": "100000"}, info, datetime.now(timezone.utc))["body"]
     assert "Also received 30 other email(s)" in b and "FAILED verification" in b and b.count("squad_1+c") == 1
+
+
+def test_mail_tries_both_ports_and_reports_blocked_host(monkeypatch):
+    from app import mailer
+    from app.config import Env
+    calls = []
+
+    class Boom:
+        def __init__(self, host, port, *a, **k):
+            calls.append(port); raise OSError(101, "Network is unreachable")
+
+    monkeypatch.setattr(mailer, "_SSL4", Boom)
+    monkeypatch.setattr(mailer, "_STARTTLS4", Boom)
+    env = Env.load({"GMAIL_ADDRESS": "a@b.co", "GMAIL_APP_PASSWORD": "x"})
+    import pytest
+    with pytest.raises(OSError) as ei:
+        mailer.send_email(env, "to@b.co", "s", "b")
+    assert calls == [465, 587] and "may block outbound mail" in str(ei.value)

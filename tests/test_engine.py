@@ -208,3 +208,14 @@ def test_asset_match_helper():
     assert m("BABA", "Alibaba Group Holding Limited American Depositary Shares", "Alibaba's Qwen Model Integrated")
     assert not m("IGE", "iShares North American Natural Resources ETF", "Image Scan Holdings plc Announces Final Results")
     assert not m("EDV", "Vanguard World Funds Extended Duration ETF", "Endeavour Mining Announces Resource")
+
+
+def test_symbol_without_market_data_is_rejected_not_retried_forever():
+    import httpx
+    s, b = MemoryStore(), Broker()
+    seed(s, ticker="ACME")
+    def no_price(sym):
+        raise httpx.HTTPStatusError("404", request=httpx.Request("GET", "https://x"), response=httpx.Response(404))
+    b.latest_price = no_price
+    run(s, b)
+    assert b.orders == {} and s.proposals[1]["status"] == "rejected"

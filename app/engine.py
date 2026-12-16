@@ -138,6 +138,10 @@ def execute_queued(env, store, broker, http, settings, today: date, trading_days
             link_ok = newsmod.link_works(http, item["url"])
             exit_by = exit_deadline(today, trading_days, settings.max_hold_trading_days, settings.final_close_date)
         except Exception as e:
+            resp = getattr(e, "response", None)
+            if resp is not None and getattr(resp, "status_code", 0) == 404:   # no such symbol / no price: permanent
+                store.update_proposal(pr["id"], status="rejected", gate_detail="no market data for this symbol (404)")
+                continue
             store.log_incident("execute_prep_failed", f"{pr['ticker']}: {type(e).__name__}: {str(e)[:120]}")
             continue
         positions = {p["symbol"]: Position(p["symbol"], float(p["qty"]), float(p["market_value"]))
@@ -237,7 +241,14 @@ def run_cycle(env, store, broker, http, llm: Optional[Any]) -> Dict[str, Any]:
         else:
             rep["intake"] = ingest_and_propose(env, store, http, llm, settings)
     except Exception as e:
-        store.log_incident("intake_or_ai_failed", f"{type(e).__name__}: {str(e)[:150]}")
+        msg = f"{type(e).__name__}: {str(e)[:150]}"
+        if "cap reached" in msg and any(i.get("kind") == "intake_or_ai_failed" and "cap reached" in (i.get("detail") or "")
+                                        and i.get("created_at") is not None
+                                        and i["created_at"].date() == datetime.now(timezone.utc).date()
+                                        for i in store.incidents_since(datetime.now(timezone.utc) - timedelta(hours=24))):
+            rep["intake"] = "AI daily call cap reached (already logged today)"
+        else:
+            store.log_incident("intake_or_ai_failed", msg)
         rep["intake"] = f"failed: {type(e).__name__}"
     # 3. Orders, only through the gate (and only while the market is open)
     try:
